@@ -246,9 +246,32 @@ dialog{width:min(490px,94vw);padding:20px}dialog::backdrop{background:#05030ca8;
 #skip{position:fixed;right:5vw;bottom:5vh;padding:0 18px;font-size:13px}.ready #skip{display:none}
 .label{background:radial-gradient(ellipse,#08050bee 0%,transparent 72%);padding:6px 26px;margin-top:-6px}
 @media(max-aspect-ratio:9/10){.label{padding:6px 14px}}
+.mark{color:#ffbed0;font-size:clamp(19px,2vw,29px)}
+.label{padding:6px 0;background:radial-gradient(ellipse,#09050dfa 10%,#09050da8 54%,transparent 74%)}
+.label small{font-size:clamp(12px,min(1.1vw,1.85vh),16px);line-height:1.28;text-transform:none;letter-spacing:0;margin-top:3px}
+#foot{gap:9px;bottom:max(2vh,env(safe-area-inset-bottom))}
+#dedication{grid-row:1;margin:0;width:min(92vw,47em);font:italic 500 clamp(18px,2.7vh,28px)/1.1 C,Georgia,serif;color:#ffdaeb;text-wrap:balance;text-shadow:0 1px 5px #09060c,0 0 11px #09060c}
+@media(max-aspect-ratio:9/10){
+ .mark{font-size:min(5.2vw,25px);gap:4px}
+ .mark svg{width:5.5vw}
+ nav{gap:1vw}nav button{min-width:min(10vw,41px);height:min(10vw,41px)}
+ #intro{top:max(56px,8vh)}
+ #count{margin-top:4px;font-size:min(2.4vw,11px);letter-spacing:.12em;gap:7px}
+ #count:before,#count:after{width:7vw}
+ .label{font-size:min(5.6vw,3.1vh);width:49vw}
+ .label small{font-size:min(3.13vw,1.65vh,15px);margin-top:1px}
+ #foot{gap:6px}#dedication{font-size:clamp(15px,min(4.9vw,2.45vh),24px)}
+ #random{height:clamp(32px,5vh,44px)}
+}
+@media(max-width:360px){.mark svg{display:none}header{left:10px;right:10px}}
+@media(max-height:570px) and (min-aspect-ratio: 91/100){
+ .mark{font-size:16px}.mark svg{display:none}
+ #dedication{font-size:15px;width:72vw}#foot{gap:2px}
+ .label{font-size:17px}.label small{font-size:min(2.8vh,12px);margin-top:0}
+}
 </style></head><body>
 <canvas aria-label="Jardín de palabras. Elige una flor o busca una expresión."></canvas>
-<header><div class="mark"><svg viewBox="-20 -20 40 40" id="logo" style="stroke-width:1.15"></svg>Florilegio</div>
+<header><div class="mark"><svg viewBox="-20 -20 40 40" id="logo" style="stroke-width:1.15"></svg>Para Keren Michel</div>
 <nav aria-label="Jardín">
 <button id="search" aria-label="Buscar" title="Buscar"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
 <button id="pause" aria-label="Pausar giro" title="Pausar giro"><svg viewBox="0 0 24 24"><path id="pauseIcon" d="M8 5v14M16 5v14" stroke-width="3"/></svg></button>
@@ -257,7 +280,7 @@ dialog{width:min(490px,94vw);padding:20px}dialog::backdrop{background:#05030ca8;
 </nav></header>
 <button id="skip">Saltar animación ↗</button><div id="intro"><h1>Mil formas de <em>amarte</em></h1><div id="count"></div></div>
 <div id="labels"></div>
-<div id="foot"><button id="random"><svg viewBox="0 0 24 24"><path d="M12 3q0 9-9 10 9 0 9 9 0-9 9-9-9-1-9-10ZM19 2v5m-2.5-2.5h5"/></svg>Sorpréndeme</button><span>Arrastra para girar · Toca una palabra</span></div>
+<div id="foot"><button id="random"><svg viewBox="0 0 24 24"><path d="M12 3q0 9-9 10 9 0 9 9 0-9 9-9-9-1-9-10ZM19 2v5m-2.5-2.5h5"/></svg>Sorpréndeme</button><p id="dedication">Y aún con tantas palabras y formas de decirlo, no me son suficientes para explicarte cuánto te amo.</p></div>
 <article id="card" aria-live="polite">
 <div class="row"><span id="kind" class="tiny"></span><span id="position"></span></div>
 <div id="language"></div><h2 id="native" dir="auto"></h2><div id="meaning"></div>
@@ -271,16 +294,17 @@ dialog{width:min(490px,94vw);padding:20px}dialog::backdrop{background:#05030ca8;
 'use strict';
 addEventListener('DOMContentLoaded',async()=>{
 const $=id=>document.getElementById(id),can=document.querySelector('canvas'),c=can.getContext('2d',{alpha:true}),PI=Math.PI,T=2*PI,{sin,cos,sqrt,abs,min,max,hypot,atan2,exp,log}=Math;
-const fmt=n=>n.toLocaleString('es-CO'),clamp=(v,l=0,h=1)=>max(l,min(h,v)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>(t=clamp(t),t*t*(3-2*t));
+const fmt=n=>n.toLocaleString('es-CO',{useGrouping:true}),clamp=(v,l=0,h=1)=>max(l,min(h,v)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>(t=clamp(t),t*t*(3-2*t));
 let seed=37;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 for(let i=0;i<9;i++)$('logo').innerHTML+='<ellipse cx="0" cy="-10" rx="3.6" ry="8" transform="rotate('+i*40+')"/>';
 const flowers=['Girasol','Margarita I','Margarita II'].map((name,i)=>{
  const data=JSON.parse($('datos'+i).textContent),label=document.createElement('div');
- $('labels').append(label);label.className='label';label.innerHTML=name+'<small>'+fmt(data.length)+(i?' palabras':' declaraciones')+'</small>';
+ $('labels').append(label);label.className='label';const lines=['formas de decirte<br>que te amo.','palabras para describir<br>lo que siento.','palabras para expresar<br>lo que no sé decir.'];
+ label.innerHTML=(i?'Margarita':name)+'<small>'+fmt(data.length)+' '+lines[i]+'</small>';
  return {name,i,data,label,items:[],bag:[],history:[],cursor:-1,angle:0,speed:[.037,-.051,.045][i],color:i?'#dfb5ff':'#ffdb7d',r:1,x:0,y:0};
 });
 const total=flowers.reduce((a,f)=>a+f.data.length,0);
-$('count').textContent=fmt(total)+' expresiones de amor';
+$('count').textContent=(total%100?'Más de '+fmt(total-total%100):fmt(total))+' expresiones de amor';
 let W,H,D,portrait,scene,selected=null,cam={x:0,y:0,z:1},flight=null,paused=false,manual=false,started=0,prevTime=0,dirty=true,id=0,ready=false,busy=true;
 const circle=(x,y,r,col)=>{c.beginPath();c.arc(x,y,r,0,T);c.fillStyle=col;c.fill()};
 function grad(g,...stops){stops.forEach((s,i)=>Array.isArray(s)?g.addColorStop(...s):g.addColorStop(i/(stops.length-1),s));return g}
@@ -448,12 +472,26 @@ function paint(f){
 }
 function layout(){
  W=innerWidth;H=innerHeight;D=min(devicePixelRatio||1,2,2300/max(W,H));portrait=W/H<=.9;
- let r=portrait?min(W*.366,H*.167):min(W*.191,H*(H<720?.258:.276));
- let s=portrait?min(.66*r,W*.218,H*.117):.687*r,cy=portrait?H*.37:H*.49,dy=portrait?max(H*.665,cy+r+s*.84):cy+r*.31;
- let off=portrait?W*.254:min(W*.326,r*1.87+W*.02);
+ const top=($('intro').offsetTop+$('intro').offsetHeight)||H*.18;
+ const bottom=$('foot').offsetTop||H*.85;
+ const lh=flowers.map(f=>f.label.offsetHeight-12||55);
+ let gap=portrait?3:6,room=bottom-top-2*gap;
+ let r,s,cy,dy,off;
+ if(portrait){
+   let h=room-lh[0]-max(lh[1],lh[2])-gap*3;
+   r=min(W*.36,h/3.32);s=min(r*.66,W*.212);
+   let space=max(0,h-2*r-2*s);
+   cy=top+gap+r+space*.25;
+   dy=cy+r+lh[0]+s+gap*2+space*.5;
+   off=W*.25;
+ }else{
+   r=min(W*.185,(room-max(...lh)-gap)/2);
+   s=r*.687;cy=top+gap+(room-max(...lh)-gap)/2;dy=cy+r-s;
+   off=min(W*.324,max(W*.278,r*1.82));
+ }
  for(let f of flowers){
   f.x=W/2+(f.i===1?-off:f.i===2?off:0);f.y=f.i?dy:cy;f.r=f.i?s:r;
-  f.label.style.left=f.x+'px';f.label.style.top=(f.y+f.r+(portrait?2:11))+'px';
+  f.label.style.left=f.x+'px';f.label.style.top=(f.y+f.r+gap)+'px';
  }
 }
 async function scenery(){
