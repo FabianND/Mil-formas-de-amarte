@@ -403,15 +403,18 @@ function project(f,time){
  C=cos(az),S=sin(az),A=cos(tilt),B=sin(tilt),U=cos(roll),V=sin(roll);
  let xx=C*U-S*B*V,xy=-C*V-S*B*U,xz=S*A,yx=A*V,yy=A*U,yz=B,zx=-S*U-C*B*V,zy=S*V-C*B*U,zz=C*A;
  for(let b of f.bins)b.length=0;
- const root=f.r,step=side?138:150;
- // Una corriente estrecha por flor. Solo algunas frases se leen en pleno vuelo.
- const radius=min(root*.77,W*(portrait?.144:.106)),height=f.y+28;
+ const root=f.r,step=side?43:47;
+ // Capas de aire con velocidades angulares independientes.
+ const radius=portrait?(side?W*.203:W*.383):min(root*1.19,W*(side?.137:.171)),
+   top=portrait&&side?H*.397:max(57,H*.111),height=f.y-top,
+   dir=i===1?-1:1,start=side?(portrait?.56:.17):0;
  for(let o of f.parts){
   const stem=o.group>=3;
   let k=ready?1:stem?smooth((time-2.35-o.delay-(o.group===4?.86:0))/.73):clamp((time-o.delay)/o.span);
   const leader=o.lane%step===0;
-  if(!ready&&!stem&&leader)k=clamp((time-(o.lane/step)*.085-i*.16)/1.76);
-  o.visible=false;if(k<=0)continue;
+  if(!ready&&!stem)k=clamp((time-start-o.delay*.94)/(o.span+.33));
+  o.visible=false;o.wind=0;
+  if(k<=0)continue;
   let x=o.x,y=o.y,z=o.z,tx=o.tx,ty=o.ty,tz=o.tz,ux=o.ux,uy=o.uy,uz=o.uz;
   let X,Y,Z,dx,dy,dz,ex,ey,ez;
   if(stem){
@@ -436,18 +439,26 @@ function project(f,time){
   o.bx=(ex+X*ez*q/4.4)*h;o.by=(ey+Y*ez*q/4.4)*h;
   o.alpha=(stem?k:1)*clamp(.85+Z*.45,.39,1);
   if(k<1&&!stem){
-   const settle=smooth((k-.78)/.22),a=(i===1?-1:1)*(k*T*2.45-time*1.55)+i*2.1,
-     depth=.5+.5*sin(a),spread=leader?0:o.spin*.048,
-     radiusAt=radius*(1-.84*k)*(1+spread*3),
-     px=f.x+radiusAt*cos(a)+radius*spread,
-     py=-28+height*(1-(1-k)**1.38)+radiusAt*.16*sin(a)+radius*spread;
+   const u=clamp((k-.12)/.76),settle=smooth((k-.82)/.18),
+     band=o.lane%5,phase=band*T/5+o.spin*.92,
+     angle=dir*(phase+time*1.45+T*(1.04*k+1.47*k*k)+i),
+     ca=cos(angle),sa=sin(angle),front=(sa+1)*.5,
+     waist=.065+.935*(1-u)**1.76,
+     r=radius*waist*(.89+.112*o.spin+.048*sin(3*angle+time)),
+     axis=f.x+radius*(.09*sin(6.7*u-2.1*time+i)+.068*cos(10*u+time))*(1-u),
+     px=axis+r*ca,py=top+height*u+r*.225*sa+o.spin*height*.036
+       -(height*.46+radius*.32)*(1-smooth(k/.12)),
+     scale=(.6+.49*front)*(.68+.32*waist),
+     fw=leader?min(64,radius*.44)*scale*(1-.4*abs(ca)):max(1.2,r*.095*(.68+abs(sa))),
+     fh=leader?max(6,13*scale):.45+front*.8,
+     slope=-.32*ca*(sa>0?1:-1)-.13;
    o.sx=mix(px,o.sx,settle);o.sy=mix(py,o.sy,settle);
-   const scale=.7+.3*depth,fw=leader?min(55,W*.105)*scale:1.05+depth,
-     fh=leader?10*scale:1.1;
-   o.ax=mix(fw,o.ax,settle);o.ay=mix(fw*.15*cos(a),o.ay,settle);
-   o.bx*=settle;o.by=mix(fh,o.by,settle);
-   o.alpha=mix(leader?.35+.55*depth:.055+.1*depth,o.alpha,settle);
-   if(!leader&&k<.78&&o.lane%3!==0)continue;
+   o.ax=mix(fw,o.ax,settle);o.ay=mix(fw*slope,o.ay,settle);
+   o.bx=mix(-fh*slope,o.bx,settle);o.by=mix(fh,o.by,settle);
+   o.wind=(1-settle)*smooth(k/.1);
+   o.alpha=mix((leader?.29+.7*front:.055+.37*front*front)*smooth(k/.105),o.alpha,settle);
+   Z=mix(sa*.92,Z,settle);
+   o.depth=Z
   }
   o.visible=true;
   f.bins[clamp(Math.floor(48+Z*43),0,95)].push(o)
@@ -466,7 +477,11 @@ function paint(f){
   if(dx<0){dx=-dx;dy=-dy;ex=-ex;ey=-ey}
   const h=(abs(ex)+abs(ey))*zoom;
   c.globalAlpha=o.alpha;
-  if(h<5){
+  if(o.wind>.65&&h<4){
+    c.setTransform(scale*dx,scale*dy,scale*ex,scale*ey,x*D,y*D);
+    c.fillStyle=shades[o.kind][max(3,o.shade)];c.fillRect(-.5,-.35,1,.7);
+    if(o.lane%5===0){c.globalAlpha=min(1,o.alpha*2.8);c.fillRect(.25,-.72,.17,1.44)}
+  }else if(h<5){
     c.setTransform(scale*dx,scale*dy,scale*ex,scale*ey,x*D,y*D);
     c.fillStyle=shades[o.kind][o.shade];c.globalAlpha=o.alpha*.8;
     c.fillRect(-.46,-.34,.92,.68);
@@ -475,9 +490,9 @@ function paint(f){
     let fac=mix(1,clamp(hypot(dx,dy)*o.ratio/max(.001,hypot(ex,ey)),.16,1.1),smooth((h-4)/26));
     ex*=fac;ey*=fac;
     c.setTransform(scale*dx/146,scale*dy/146,scale*ex/34,scale*ey/34,x*D,y*D);
-    if(h<16){c.fillStyle=shades[o.kind][o.shade];c.globalAlpha=o.alpha*.48*(16-h)/11;c.fillRect(-70,-14,140,28);c.globalAlpha=o.alpha}
-    if(h*fac>19&&zoom>2){
-      c.fillStyle=shades[o.kind][o.shade];c.fillText(o.p.text,0,0,141)
+    if(h<16&&!o.wind){c.fillStyle=shades[o.kind][o.shade];c.globalAlpha=o.alpha*.48*(16-h)/11;c.fillRect(-70,-14,140,28);c.globalAlpha=o.alpha}
+    if(o.wind>.45||h*fac>19&&zoom>2){
+      c.fillStyle=shades[o.kind][o.wind>.45?max(4,o.shade):o.shade];c.fillText(o.p.text,0,0,141)
     }else c.drawImage(atlas,o.u,o.v,74,18,-73,-17,146,34)
   }
  }
