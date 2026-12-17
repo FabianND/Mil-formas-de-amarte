@@ -249,8 +249,8 @@ dialog{width:min(490px,94vw);padding:20px}dialog::backdrop{background:#05030ca8;
 .mark{color:#ffbed0;font-size:clamp(19px,2vw,29px)}
 .label{padding:6px 0;background:radial-gradient(ellipse,#09050dfa 10%,#09050da8 54%,transparent 74%)}
 .label small{font-size:clamp(12px,min(1.1vw,1.85vh),16px);line-height:1.28;text-transform:none;letter-spacing:0;margin-top:3px}
-#foot{gap:9px;bottom:max(2vh,env(safe-area-inset-bottom))}
-#dedication{grid-row:1;margin:0;width:min(92vw,47em);font:italic 500 clamp(18px,2.7vh,28px)/1.1 C,Georgia,serif;color:#ffdaeb;text-wrap:balance;text-shadow:0 1px 5px #09060c,0 0 11px #09060c}
+#foot{gap:clamp(14px,2.2vh,25px);bottom:max(2vh,env(safe-area-inset-bottom))}
+#random{grid-row:1}#dedication{grid-row:2;margin:0;width:min(92vw,47em);font:italic 500 clamp(18px,2.7vh,28px)/1.1 C,Georgia,serif;color:#ffdaeb;text-wrap:balance;text-shadow:0 1px 5px #09060c,0 0 11px #09060c}
 @media(max-aspect-ratio:9/10){
  .mark{font-size:min(5.2vw,25px);gap:4px}
  .mark svg{width:5.5vw}
@@ -260,13 +260,13 @@ dialog{width:min(490px,94vw);padding:20px}dialog::backdrop{background:#05030ca8;
  #count:before,#count:after{width:7vw}
  .label{font-size:min(5.6vw,3.1vh);width:49vw}
  .label small{font-size:min(3.13vw,1.65vh,15px);margin-top:1px}
- #foot{gap:6px}#dedication{font-size:clamp(15px,min(4.9vw,2.45vh),24px)}
+ #foot{gap:clamp(12px,1.9vh,20px)}#dedication{font-size:clamp(15px,min(4.9vw,2.45vh),24px)}
  #random{height:clamp(32px,5vh,44px)}
 }
 @media(max-width:360px){.mark svg{display:none}header{left:10px;right:10px}}
 @media(max-height:570px) and (min-aspect-ratio: 91/100){
  .mark{font-size:16px}.mark svg{display:none}
- #dedication{font-size:15px;width:72vw}#foot{gap:2px}
+ #dedication{font-size:15px;width:72vw}#foot{gap:8px}
  .label{font-size:17px}.label small{font-size:min(2.8vh,12px);margin-top:0}
 }
 </style></head><body>
@@ -333,7 +333,7 @@ function create(f){
   const [x,y,z]=pos,rad=hypot(x,y);
   const o={p,f,x,y,z,tx:tan[0],ty:tan[1],tz:tan[2],ux:up[0],uy:up[1],uz:up[2],
    w,h,kind,shade:clamp(Math.round(shade),0,6),delay,group,rad,
-   fly:Math.random()*T,spin:Math.random()*2-1,span:1.15+Math.random()*.85,
+   lane:f.parts.length,spin:Math.random()*2-1,span:1.65+Math.random()*.24,
    base:0,ax:0,ay:0,bx:0,by:0,sx:0,sy:0,depth:0,alpha:1,visible:false};
   if(!p.core){p.core=o;Object.assign(p,{x,y,z,w,h})}
   f.parts.push(o);model.push(o)
@@ -403,10 +403,14 @@ function project(f,time){
  C=cos(az),S=sin(az),A=cos(tilt),B=sin(tilt),U=cos(roll),V=sin(roll);
  let xx=C*U-S*B*V,xy=-C*V-S*B*U,xz=S*A,yx=A*V,yy=A*U,yz=B,zx=-S*U-C*B*V,zy=S*V-C*B*U,zz=C*A;
  for(let b of f.bins)b.length=0;
- const diag=hypot(W,H),root=f.r,base=toScreen(f);
+ const root=f.r,step=side?138:150;
+ // Una corriente estrecha por flor. Solo algunas frases se leen en pleno vuelo.
+ const radius=min(root*.77,W*(portrait?.144:.106)),height=f.y+28;
  for(let o of f.parts){
   const stem=o.group>=3;
   let k=ready?1:stem?smooth((time-2.35-o.delay-(o.group===4?.86:0))/.73):clamp((time-o.delay)/o.span);
+  const leader=o.lane%step===0;
+  if(!ready&&!stem&&leader)k=clamp((time-(o.lane/step)*.085-i*.16)/1.76);
   o.visible=false;if(k<=0)continue;
   let x=o.x,y=o.y,z=o.z,tx=o.tx,ty=o.ty,tz=o.tz,ux=o.ux,uy=o.uy,uz=o.uz;
   let X,Y,Z,dx,dy,dz,ex,ey,ez;
@@ -427,15 +431,24 @@ function project(f,time){
   }
   let q=4.4/(4.4-Z),size=root*q;
   o.sx=f.x+X*size;o.sy=f.y+Y*size;o.depth=Z;
-  if(k<1&&!stem){
-   let v=(1-k)**3,a=o.fly+o.spin*v;
-   o.sx=mix(o.sx,W/2+diag*cos(a),v);o.sy=mix(o.sy,H/2+diag*sin(a),v)
-  }
   let w=size*o.w,h=size*o.h;
   o.ax=(dx+X*dz*q/4.4)*w;o.ay=(dy+Y*dz*q/4.4)*w;
   o.bx=(ex+X*ez*q/4.4)*h;o.by=(ey+Y*ez*q/4.4)*h;
-  if(k<1&&!stem){let j=smooth((1-k)*2);o.ax=mix(o.ax,50,j);o.ay*=1-j;o.bx*=1-j;o.by=mix(o.by,12,j)}
   o.alpha=(stem?k:1)*clamp(.85+Z*.45,.39,1);
+  if(k<1&&!stem){
+   const settle=smooth((k-.78)/.22),a=(i===1?-1:1)*(k*T*2.45-time*1.55)+i*2.1,
+     depth=.5+.5*sin(a),spread=leader?0:o.spin*.048,
+     radiusAt=radius*(1-.84*k)*(1+spread*3),
+     px=f.x+radiusAt*cos(a)+radius*spread,
+     py=-28+height*(1-(1-k)**1.38)+radiusAt*.16*sin(a)+radius*spread;
+   o.sx=mix(px,o.sx,settle);o.sy=mix(py,o.sy,settle);
+   const scale=.7+.3*depth,fw=leader?min(55,W*.105)*scale:1.05+depth,
+     fh=leader?10*scale:1.1;
+   o.ax=mix(fw,o.ax,settle);o.ay=mix(fw*.15*cos(a),o.ay,settle);
+   o.bx*=settle;o.by=mix(fh,o.by,settle);
+   o.alpha=mix(leader?.35+.55*depth:.055+.1*depth,o.alpha,settle);
+   if(!leader&&k<.78&&o.lane%3!==0)continue;
+  }
   o.visible=true;
   f.bins[clamp(Math.floor(48+Z*43),0,95)].push(o)
  }
@@ -475,7 +488,7 @@ function layout(){
  const top=($('intro').offsetTop+$('intro').offsetHeight)||H*.18;
  const bottom=$('foot').offsetTop||H*.85;
  const lh=flowers.map(f=>f.label.offsetHeight-12||55);
- let gap=portrait?3:6,room=bottom-top-2*gap;
+ let gap=portrait?3:6,room=bottom-top-2*gap-clamp(H*.017,7,19);
  let r,s,cy,dy,off;
  if(portrait){
    let h=room-lh[0]-max(lh[1],lh[2])-gap*3;
@@ -573,8 +586,8 @@ function render(t){
  if(!ready){
   let a=smooth((elapsed-7.1)/1.9),b=smooth((elapsed-10.0)/1.75),d=smooth((elapsed-12.5)/2.1);
   let p=flowers[0].parts[flowers[0].data.length+42*30+23],o=flowers[2].items[Math.floor(flowers[2].items.length*.355)].core;
-  let h=a*(1-d),z=1+(.72*(1-smooth((elapsed-3.4)/3.7)))+h*mix(15,12,b)-11.9*sin(b*PI);
-  cam={x:mix(W/2,mix(p.sx,o.sx,b),h),y:mix(mix(flowers[0].y,H/2,smooth((elapsed-3.4)/3.7)),mix(p.sy,o.sy,b),h),z:max(z,1)}
+  let h=a*(1-d),z=1+h*mix(15,12,b)-11.9*sin(b*PI);
+  cam={x:mix(W/2,mix(p.sx,o.sx,b),h),y:mix(H/2,mix(p.sy,o.sy,b),h),z:max(z,1)}
  }
  c.setTransform(D,0,0,D,0,0);c.clearRect(0,0,W,H);
  if(cam.z<3){c.globalAlpha=1-smooth((cam.z-1)/2);c.drawImage(scene,0,0,W,H);c.globalAlpha=1}
@@ -626,7 +639,7 @@ function home(replay=false){
  document.body.classList.remove('focus','manual');setPause(false);
  if(replay){
   document.body.classList.remove('ready');ready=false;flight=null;cam={x:W/2,y:H/2,z:1};
-  for(const f of flowers){f.angle=0;for(let p of f.parts){p.fly=Math.random()*T;if(p.group<3)p.delay=Math.random()*2.25}}
+  for(const f of flowers){f.angle=0;for(let p of f.parts){p.spin=Math.random()*2-1;if(p.group<3)p.delay=Math.random()*2.25}}
   clock=0;started=performance.now()
  }else{clearIntro();animateTo({x:W/2,y:H/2,z:1},880)}
  invalidate()
